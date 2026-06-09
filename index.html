@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Fruit Ninja — Finger Edition</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+      }
+
+      #video {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scaleX(-1);
+      }
+
+      #canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* HUD */
+      #hud {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        padding: 18px 28px;
+        pointer-events: none;
+        z-index: 10;
+      }
+      #score-box {
+        text-align: left;
+      }
+      #score {
+        font-size: 48px;
+        font-weight: 900;
+        color: #fff;
+        font-family: "Arial Black", sans-serif;
+        text-shadow:
+          0 0 20px rgba(255, 200, 0, 0.8),
+          2px 3px 6px rgba(0, 0, 0, 0.8);
+        line-height: 1;
+      }
+      #score-label {
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.5);
+        font-family: sans-serif;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      #level-box {
+        text-align: center;
+      }
+      #level-num {
+        font-size: 42px;
+        font-weight: 900;
+        line-height: 1;
+        font-family: "Arial Black", sans-serif;
+        background: linear-gradient(135deg, #ff4400, #ff9900);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        text-shadow: none;
+        filter: drop-shadow(0 0 12px rgba(255, 100, 0, 0.7));
+      }
+      #level-label {
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.5);
+        font-family: sans-serif;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+
+      /* Overlays */
+      #overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(4px);
+      }
+      #overlay.hidden {
+        display: none;
+      }
+
+      .screen {
+        text-align: center;
+        color: #fff;
+        padding: 40px 50px;
+        background: rgba(10, 10, 20, 0.85);
+        border-radius: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 20px 80px rgba(0, 0, 0, 0.6);
+        max-width: 420px;
+        width: 90%;
+      }
+      .screen h1 {
+        font-size: 52px;
+        font-weight: 900;
+        letter-spacing: 3px;
+        font-family: "Arial Black", sans-serif;
+        background: linear-gradient(135deg, #ffd700, #ff6600);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 8px;
+      }
+      .screen .fruits {
+        font-size: 36px;
+        margin: 12px 0;
+        letter-spacing: 6px;
+      }
+      .screen p {
+        color: rgba(255, 255, 255, 0.7);
+        font-size: 14px;
+        margin: 6px 0;
+      }
+      .screen .tip {
+        color: rgba(255, 255, 255, 0.45);
+        font-size: 12px;
+        margin-top: 14px;
+      }
+
+      .btn {
+        margin-top: 24px;
+        padding: 14px 40px;
+        background: linear-gradient(135deg, #ff6600, #ffd700);
+        border: none;
+        border-radius: 50px;
+        cursor: pointer;
+        font-size: 18px;
+        font-weight: 800;
+        color: #fff;
+        font-family: "Arial Black", sans-serif;
+        box-shadow: 0 4px 20px rgba(255, 100, 0, 0.5);
+        transition:
+          transform 0.1s,
+          box-shadow 0.1s;
+      }
+      .btn:hover {
+        transform: scale(1.05);
+        box-shadow: 0 6px 28px rgba(255, 100, 0, 0.7);
+      }
+      .btn:active {
+        transform: scale(0.97);
+      }
+
+      .score-row {
+        margin: 10px 0;
+        font-size: 22px;
+      }
+      .score-row span {
+        font-weight: 900;
+        color: #ffd700;
+        font-size: 28px;
+      }
+      .new-best {
+        color: #ffd700;
+        font-size: 14px;
+        font-weight: bold;
+        display: none;
+      }
+      .new-best.show {
+        display: block;
+      }
+
+      #status-msg {
+        position: fixed;
+        bottom: 28px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0, 0, 0, 0.65);
+        color: rgba(255, 255, 255, 0.7);
+        padding: 7px 20px;
+        border-radius: 20px;
+        font-size: 13px;
+        pointer-events: none;
+        z-index: 10;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <video id="video" playsinline autoplay muted></video>
+    <canvas id="canvas"></canvas>
+
+    <div id="hud">
+      <div id="score-box">
+        <div id="score-label">Score</div>
+        <div id="score">0</div>
+      </div>
+      <div id="level-box">
+        <div id="level-label">Level</div>
+        <div id="level-num">1</div>
+      </div>
+    </div>
+
+    <div id="overlay">
+      <!-- Start screen -->
+      <div class="screen" id="start-screen">
+        <h1>FRUIT NINJA</h1>
+        <div class="fruits">🍎🍊🍋🍇🍉</div>
+        <p>Slice fruits with your <strong>whole hand</strong></p>
+        <p>💣 Slice bombs → screen goes red, 5s safe zone</p>
+        <p>Level up every 8 seconds — play forever!</p>
+        <div class="tip">Both hands work simultaneously</div>
+        <button class="btn" id="start-btn">PLAY</button>
+      </div>
+      <!-- Game over screen -->
+      <div class="screen" id="gameover-screen" style="display: none">
+        <h1>GAME OVER</h1>
+        <div class="score-row">Score <span id="final-score">0</span></div>
+        <div class="score-row">Level <span id="final-level">1</span></div>
+        <div class="score-row">Best &nbsp;<span id="high-score">0</span></div>
+        <div class="new-best" id="new-best">🎉 New Best!</div>
+        <button class="btn" id="restart-btn">PLAY AGAIN</button>
+      </div>
+    </div>
+
+    <div id="status-msg"></div>
+
+    <script type="module">
+      import {
+        FilesetResolver,
+        HandLandmarker,
+      } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+      // ── Canvas setup ──────────────────────────────────────────────────────────────
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const video = document.getElementById("video");
+      let cw, ch;
+
+      function resize() {
+        cw = canvas.width = window.innerWidth;
+        ch = canvas.height = window.innerHeight;
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      // ── Game constants ────────────────────────────────────────────────────────────
+      const GRAVITY = 780; // px/s²
+      const FRUIT_R = 62;
+      const BOMB_R = 52;
+      const TRAIL_LEN = 12;
+      const SLICE_SEGS = 8;
+      const MIN_SLICE_SPD = 10; // px/frame min speed to check collision
+      const SPAWN_BASE_MS = 1100;
+      const SPAWN_MIN_MS = 420;
+      const DIFFICULTY_PS = 28; // ms reduction per second
+
+      const FRUITS = ["🍎", "🍊", "🍋", "🍇", "🍉", "🍓", "🍑", "🥝"];
+      const COLORS = {
+        "🍎": "#ff3030",
+        "🍊": "#ff8800",
+        "🍋": "#ffe000",
+        "🍇": "#9944dd",
+        "🍉": "#22cc44",
+        "🍓": "#ff2244",
+        "🍑": "#ffaa44",
+        "🥝": "#88bb33",
+      };
+
+      // ── Game state ────────────────────────────────────────────────────────────────
+      let state = "idle"; // idle | playing | over
+      let score = 0;
+      let level = 1;
+      let combo = 1;
+      let lastSliceT = 0;
+      let gameTime = 0;
+      let spawnTimer = 0;
+      let spawnInterval = SPAWN_BASE_MS;
+      let highScore = parseInt(localStorage.getItem("fn-hs") || "0");
+      let screenFlash = { alpha: 0, color: "#ff0000" };
+      let bombCooldown = 0; // seconds until bombs can spawn again
+      let bombActive = false; // is a bomb currently on screen
+      let fruits = [];
+      let particles = [];
+      let floatTexts = [];
+
+      // ── Audio (Web Audio API — no external files) ─────────────────────────────────
+      let audioCtx = null;
+
+      function initAudio() {
+        if (!audioCtx)
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      }
+
+      function playSlice() {
+        if (!audioCtx) return;
+        const ac = audioCtx,
+          now = ac.currentTime;
+
+        // Noise swoosh — filtered burst
+        const buf = ac.createBuffer(1, ac.sampleRate * 0.13, ac.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+
+        const bp = ac.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(3500, now);
+        bp.frequency.exponentialRampToValueAtTime(700, now + 0.11);
+        bp.Q.value = 1.0;
+
+        const g1 = ac.createGain();
+        g1.gain.setValueAtTime(0.55, now);
+        g1.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+        src.connect(bp);
+        bp.connect(g1);
+        g1.connect(ac.destination);
+        src.start(now);
+
+        // Metallic blade ring
+        const osc = ac.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1100, now);
+        osc.frequency.exponentialRampToValueAtTime(350, now + 0.09);
+
+        const g2 = ac.createGain();
+        g2.gain.setValueAtTime(0.22, now);
+        g2.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+        osc.connect(g2);
+        g2.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      }
+
+      function playBomb() {
+        if (!audioCtx) return;
+        const ac = audioCtx,
+          now = ac.currentTime,
+          dur = 0.6;
+
+        // Boom — pitch-dropping oscillator through waveshaper
+        const osc = ac.createOscillator();
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(16, now + dur);
+
+        const ws = ac.createWaveShaper();
+        const curve = new Float32Array(256);
+        for (let i = 0; i < 256; i++) {
+          const x = (i * 2) / 256 - 1;
+          curve[i] = ((Math.PI + 300) * x) / (Math.PI + 300 * Math.abs(x));
+        }
+        ws.curve = curve;
+
+        const g1 = ac.createGain();
+        g1.gain.setValueAtTime(1.1, now);
+        g1.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        osc.connect(ws);
+        ws.connect(g1);
+        g1.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+
+        // Noise crunch layer
+        const nbuf = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate);
+        const nd = nbuf.getChannelData(0);
+        for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+        const nsrc = ac.createBufferSource();
+        nsrc.buffer = nbuf;
+
+        const lp = ac.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(900, now);
+        lp.frequency.exponentialRampToValueAtTime(60, now + dur);
+
+        const g2 = ac.createGain();
+        g2.gain.setValueAtTime(0.75, now);
+        g2.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        nsrc.connect(lp);
+        lp.connect(g2);
+        g2.connect(ac.destination);
+        nsrc.start(now);
+      }
+
+      // 5 fingertips × up to 2 hands = 10 independent blade trails
+      const MAX_HANDS = 2;
+      const TIPS = [4, 8, 12, 16, 20]; // thumb, index, middle, ring, pinky
+      const fingerTrails = Array.from(
+        { length: MAX_HANDS * TIPS.length },
+        () => [],
+      );
+
+      // ── Entities ──────────────────────────────────────────────────────────────────
+      class Fruit {
+        constructor(x, y, vx, vy, type, isBomb) {
+          this.x = x;
+          this.y = y;
+          this.vx = vx;
+          this.vy = vy;
+          this.type = type;
+          this.isBomb = isBomb;
+          this.r = isBomb ? BOMB_R : FRUIT_R;
+          this.rot = Math.random() * Math.PI * 2;
+          this.rotV = (Math.random() - 0.5) * 5;
+          this.sliced = false;
+          // Slice halves
+          this.h1vx = 0;
+          this.h1vy = 0;
+          this.h2vx = 0;
+          this.h2vy = 0;
+          this.sliceT = 0;
+          this.alpha = 1;
+        }
+
+        update(dt) {
+          if (this.sliced) {
+            this.sliceT += dt;
+            this.h1vx *= 0.98;
+            this.h2vx *= 0.98;
+            this.h1vy += GRAVITY * dt * 0.7;
+            this.h2vy += GRAVITY * dt * 0.7;
+            this.alpha = Math.max(0, 1 - this.sliceT * 2.2);
+          } else {
+            this.vy += GRAVITY * dt;
+            this.x += this.vx * dt;
+            this.y += this.vy * dt;
+            this.rot += this.rotV * dt;
+          }
+        }
+
+        gone() {
+          if (this.sliced) return this.alpha <= 0;
+          return this.y > ch + 120;
+        }
+
+        draw() {
+          if (this.sliced) {
+            this._drawSliced();
+            return;
+          }
+          ctx.save();
+          ctx.translate(this.x, this.y);
+          ctx.rotate(this.rot);
+          ctx.font = `${this.r * 2}px serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          // Glow
+          ctx.shadowBlur = 24;
+          ctx.shadowColor = this.isBomb
+            ? "#ff3300"
+            : COLORS[this.type] || "#ffff00";
+          ctx.fillText(this.type, 0, 0);
+          ctx.restore();
+        }
+
+        _drawSliced() {
+          const r = this.r;
+          const t = this.sliceT;
+
+          const drawHalf = (clipTop, offX, offY) => {
+            ctx.save();
+            ctx.globalAlpha = this.alpha;
+            ctx.translate(this.x + offX, this.y + offY);
+            ctx.rotate(this.rot + (clipTop ? -t : t) * 2);
+            ctx.beginPath();
+            if (clipTop) ctx.rect(-r * 2, -r * 2, r * 4, r * 2);
+            else ctx.rect(-r * 2, 0, r * 4, r * 2);
+            ctx.clip();
+            ctx.font = `${r * 2}px serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(this.type, 0, 0);
+            ctx.restore();
+          };
+
+          drawHalf(true, this.h1vx * t, this.h1vy * t);
+          drawHalf(false, this.h2vx * t, this.h2vy * t);
+        }
+      }
+
+      class Particle {
+        constructor(x, y, color) {
+          this.x = x;
+          this.y = y;
+          this.vx = (Math.random() - 0.5) * 700;
+          this.vy = (Math.random() - 1.2) * 500;
+          this.r = Math.random() * 7 + 2;
+          this.color = color;
+          this.alpha = 1;
+          this.life = 0.55 + Math.random() * 0.35;
+        }
+        update(dt) {
+          this.vy += GRAVITY * dt;
+          this.x += this.vx * dt;
+          this.y += this.vy * dt;
+          this.alpha -= dt / this.life;
+        }
+        draw() {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, this.alpha);
+          ctx.fillStyle = this.color;
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = this.color;
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // ── Geometry ──────────────────────────────────────────────────────────────────
+      function lineCircle(p1, p2, cx, cy, r) {
+        const dx = p2.x - p1.x,
+          dy = p2.y - p1.y;
+        const fx = p1.x - cx,
+          fy = p1.y - cy;
+        const a = dx * dx + dy * dy;
+        if (a < 1) return false;
+        const b = 2 * (fx * dx + fy * dy);
+        const c = fx * fx + fy * fy - r * r;
+        let d = b * b - 4 * a * c;
+        if (d < 0) return false;
+        d = Math.sqrt(d);
+        const t1 = (-b - d) / (2 * a),
+          t2 = (-b + d) / (2 * a);
+        return (
+          (t1 >= 0 && t1 <= 1) || (t2 >= 0 && t2 <= 1) || (t1 < 0 && t2 > 1)
+        );
+      }
+
+      // ── Spawning ──────────────────────────────────────────────────────────────────
+      function spawnFruit() {
+        const isBomb = bombCooldown <= 0 && Math.random() < 0.12;
+        const type = isBomb
+          ? "💣"
+          : FRUITS[Math.floor(Math.random() * FRUITS.length)];
+        const speed = 900 + level * 140;
+        const x = cw * 0.15 + Math.random() * cw * 0.7;
+        const vx = (Math.random() - 0.5) * (300 + level * 15);
+        const vy = -(speed + Math.random() * 280);
+        fruits.push(new Fruit(x, ch + 60, vx, vy, type, isBomb));
+      }
+
+      // ── Slice detection ───────────────────────────────────────────────────────────
+      function checkCollisions() {
+        for (const trail of fingerTrails) {
+          if (trail.length < 2) continue;
+          const last = trail[trail.length - 1];
+          const prev = trail[trail.length - 2];
+          const speed = Math.hypot(last.x - prev.x, last.y - prev.y);
+          if (speed < MIN_SLICE_SPD) continue;
+
+          const start = Math.max(0, trail.length - 1 - SLICE_SEGS);
+          for (const f of fruits) {
+            if (f.sliced) continue;
+            for (let i = start; i < trail.length - 1; i++) {
+              if (lineCircle(trail[i], trail[i + 1], f.x, f.y, f.r * 1.1)) {
+                sliceFruit(f, speed, trail);
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      function sliceFruit(f, speed, trail) {
+        f.sliced = true;
+
+        if (f.isBomb) {
+          playBomb();
+          bombCooldown = 5;
+          triggerFlash("#ff4400", 0.55);
+          flashMsg("💥 Safe for 5s!");
+          for (let i = 0; i < 22; i++)
+            particles.push(new Particle(f.x, f.y, "#ff6600"));
+          return;
+        }
+
+        // Slice direction from whichever finger hit it
+        const last = trail[trail.length - 1];
+        const prev = trail[trail.length - 2];
+        const nx = -(last.y - prev.y),
+          ny = last.x - prev.x;
+        const nl = Math.hypot(nx, ny) || 1;
+        const strength = Math.min(speed * 1.8, 280);
+        f.h1vx = (-nx / nl) * strength;
+        f.h1vy = (-ny / nl) * strength - 180;
+        f.h2vx = (nx / nl) * strength;
+        f.h2vy = (ny / nl) * strength - 180;
+
+        playSlice();
+
+        // Score + combo
+        const now = Date.now();
+        combo = now - lastSliceT < 650 ? Math.min(combo + 1, 8) : 1;
+        lastSliceT = now;
+        const pts = 10 * combo;
+        score += pts;
+        updateScoreUI();
+
+        // Particles
+        const color = COLORS[f.type] || "#ff8800";
+        for (let i = 0; i < 14; i++)
+          particles.push(new Particle(f.x, f.y, color));
+
+        // Juice splash (radial on canvas)
+        spawnJuice(f.x, f.y, color);
+
+        // Floating text
+        const txt = combo > 1 ? `🔥 x${combo}!` : `+${pts}`;
+        floatTexts.push({
+          x: f.x,
+          y: f.y - f.r,
+          text: txt,
+          alpha: 1,
+          life: 0.9,
+          color: combo > 2 ? "#FFD700" : "#fff",
+          size: combo > 1 ? 28 : 22,
+        });
+      }
+
+      function spawnJuice(x, y, color) {
+        floatTexts.push({
+          x,
+          y,
+          text: "",
+          alpha: 0.55,
+          life: 0.4,
+          juiceR: 0,
+          juiceColor: color,
+          isJuice: true,
+        });
+      }
+
+      // ── UI helpers ────────────────────────────────────────────────────────────────
+      function updateScoreUI() {
+        document.getElementById("score").textContent = score;
+      }
+      function updateLevelUI() {
+        document.getElementById("level-num").textContent = level;
+      }
+      function triggerFlash(color, alpha) {
+        screenFlash.color = color;
+        screenFlash.alpha = alpha;
+      }
+      function flashMsg(msg) {
+        const el = document.getElementById("status-msg");
+        el.textContent = msg;
+        el.style.display = "block";
+        clearTimeout(el._t);
+        el._t = setTimeout(() => (el.style.display = "none"), 1200);
+      }
+
+      // ── Game flow ─────────────────────────────────────────────────────────────────
+      function startGame() {
+        state = "playing";
+        initAudio();
+        score = 0;
+        level = 1;
+        combo = 1;
+        gameTime = 0;
+        spawnTimer = 0;
+        spawnInterval = SPAWN_BASE_MS;
+        bombCooldown = 0;
+        bombActive = false;
+        updateLevelUI();
+        fruits = [];
+        particles = [];
+        floatTexts = [];
+        fingerTrails.forEach((t) => (t.length = 0));
+        updateScoreUI();
+        document.getElementById("overlay").classList.add("hidden");
+      }
+
+      function endGame() {
+        state = "over";
+        const newBest = score > highScore;
+        if (newBest) {
+          highScore = score;
+          localStorage.setItem("fn-hs", highScore);
+        }
+        document.getElementById("final-score").textContent = score;
+        document.getElementById("final-level").textContent = level;
+        document.getElementById("high-score").textContent = highScore;
+        document.getElementById("new-best").classList.toggle("show", newBest);
+
+        const overlay = document.getElementById("overlay");
+        document.getElementById("start-screen").style.display = "none";
+        document.getElementById("gameover-screen").style.display = "block";
+        overlay.classList.remove("hidden");
+      }
+
+      // ── Game update ───────────────────────────────────────────────────────────────
+      let prevTime = null;
+
+      function update(ts) {
+        const dt = prevTime ? Math.min((ts - prevTime) / 1000, 0.05) : 0.016;
+        prevTime = ts;
+
+        if (state === "playing") {
+          gameTime += dt;
+
+          // Level up every 8 seconds
+          const newLevel = Math.floor(gameTime / 8) + 1;
+          if (newLevel !== level) {
+            level = newLevel;
+            updateLevelUI();
+            flashMsg(`🔥 LEVEL ${level}!`);
+            triggerFlash("#FF6600", 0.18);
+          }
+
+          // Spawn interval tightens with level
+          spawnInterval = Math.max(320, 1100 - (level - 1) * 85);
+
+          spawnTimer += dt * 1000;
+          if (spawnTimer >= spawnInterval) {
+            spawnFruit();
+            spawnTimer = 0;
+            if (level >= 3 && Math.random() < 0.35) spawnFruit();
+            if (level >= 6 && Math.random() < 0.25) spawnFruit();
+          }
+
+          // Bomb cooldown tick + detect if bomb is visible
+          bombCooldown = Math.max(0, bombCooldown - dt);
+          bombActive = fruits.some((f) => f.isBomb && !f.sliced);
+
+          // Update fruits
+          for (let i = fruits.length - 1; i >= 0; i--) {
+            const f = fruits[i];
+            f.update(dt);
+            if (f.gone()) {
+              if (f.isBomb && !f.sliced)
+                bombCooldown = Math.max(bombCooldown, 3);
+              fruits.splice(i, 1);
+            }
+          }
+
+          // Update particles
+          for (let i = particles.length - 1; i >= 0; i--) {
+            particles[i].update(dt);
+            if (particles[i].alpha <= 0) particles.splice(i, 1);
+          }
+
+          // Update float texts
+          for (let i = floatTexts.length - 1; i >= 0; i--) {
+            const t = floatTexts[i];
+            t.alpha -= dt / t.life;
+            t.y -= 70 * dt;
+            if (t.isJuice) t.juiceR += dt * 180;
+            if (t.alpha <= 0) floatTexts.splice(i, 1);
+          }
+
+          // Screen flash decay
+          screenFlash.alpha = Math.max(0, screenFlash.alpha - dt * 3);
+
+          // Collisions
+          checkCollisions();
+        }
+      }
+
+      // ── Render ────────────────────────────────────────────────────────────────────
+      function render() {
+        ctx.clearRect(0, 0, cw, ch);
+
+        // Bomb warning — pulsing red vignette while bomb is on screen
+        if (bombActive) {
+          const pulse = 0.18 + 0.1 * Math.sin(Date.now() / 120);
+          ctx.save();
+          const vg = ctx.createRadialGradient(
+            cw / 2,
+            ch / 2,
+            ch * 0.25,
+            cw / 2,
+            ch / 2,
+            ch * 0.85,
+          );
+          vg.addColorStop(0, "rgba(200,0,0,0)");
+          vg.addColorStop(1, `rgba(220,0,0,${pulse})`);
+          ctx.fillStyle = vg;
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.restore();
+        }
+
+        // Bomb cooldown — cool blue tint while safe
+        if (!bombActive && bombCooldown > 0) {
+          ctx.save();
+          const t = Math.min(1, bombCooldown / 5);
+          ctx.fillStyle = `rgba(0,80,180,${t * 0.12})`;
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.restore();
+        }
+
+        // Juice splashes
+        for (const t of floatTexts) {
+          if (!t.isJuice) continue;
+          ctx.save();
+          const g = ctx.createRadialGradient(t.x, t.y, 0, t.x, t.y, t.juiceR);
+          g.addColorStop(0, t.juiceColor + "aa");
+          g.addColorStop(1, t.juiceColor + "00");
+          ctx.fillStyle = g;
+          ctx.globalAlpha = t.alpha;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, t.juiceR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Particles
+        for (const p of particles) p.draw();
+
+        // Fruits
+        for (const f of fruits) f.draw();
+
+        // Finger trail
+        drawTrail();
+
+        // Floating combo texts
+        for (const t of floatTexts) {
+          if (t.isJuice) continue;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, t.alpha);
+          ctx.font = `${t.size || 22}px 'Arial Black', sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = t.color || "#fff";
+          ctx.shadowBlur = 12;
+          ctx.shadowColor = "rgba(0,0,0,0.8)";
+          ctx.fillText(t.text, t.x, t.y);
+          ctx.restore();
+        }
+
+        // Screen flash
+        if (screenFlash.alpha > 0) {
+          ctx.save();
+          ctx.globalAlpha = screenFlash.alpha;
+          ctx.fillStyle = screenFlash.color;
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.restore();
+        }
+      }
+
+      function drawTrail() {
+        for (const trail of fingerTrails) {
+          if (trail.length < 2) continue;
+          const last = trail[trail.length - 1];
+          const prev = trail[trail.length - 2];
+          const speed = Math.hypot(last.x - prev.x, last.y - prev.y);
+          if (speed < 4) continue;
+
+          for (let i = 1; i < trail.length; i++) {
+            const t = i / trail.length;
+            ctx.save();
+            ctx.strokeStyle = `rgba(255,255,255,${t * 0.9})`;
+            ctx.lineWidth = t * 8 + 1;
+            ctx.lineCap = "round";
+            ctx.shadowBlur = 18 * t;
+            ctx.shadowColor = "#88DDFF";
+            ctx.beginPath();
+            ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+            ctx.lineTo(trail[i].x, trail[i].y);
+            ctx.stroke();
+            ctx.restore();
+          }
+          // Tip dot
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(last.x, last.y, 5, 0, Math.PI * 2);
+          ctx.fillStyle = "#fff";
+          ctx.shadowBlur = 16;
+          ctx.shadowColor = "#88DDFF";
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // ── MediaPipe ─────────────────────────────────────────────────────────────────
+      let landmarker = null;
+      let lastVideoTime = -1;
+
+      async function initLandmarker() {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm",
+        );
+        landmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+            delegate: "GPU",
+          },
+          runningMode: "VIDEO",
+          numHands: MAX_HANDS,
+          minHandDetectionConfidence: 0.4,
+          minHandPresenceConfidence: 0.4,
+          minTrackingConfidence: 0.4,
+        });
+        flashMsg("Hand tracking ready!");
+      }
+
+      async function startCamera() {
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: "user" },
+              width: { ideal: 640 },
+              height: { ideal: 480 },
+            },
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        }
+        video.srcObject = stream;
+        await new Promise((res, rej) => {
+          video.onloadedmetadata = res;
+          video.onerror = rej;
+          setTimeout(rej, 8000);
+        });
+        await video.play();
+      }
+
+      // ── Main loop ─────────────────────────────────────────────────────────────────
+      function loop(ts) {
+        requestAnimationFrame(loop);
+
+        // Hand tracking — all fingertips on up to 2 hands
+        if (
+          landmarker &&
+          video.readyState >= 3 &&
+          video.currentTime !== lastVideoTime
+        ) {
+          lastVideoTime = video.currentTime;
+          const result = landmarker.detectForVideo(video, performance.now());
+          const numHands = result.landmarks.length;
+
+          for (let h = 0; h < MAX_HANDS; h++) {
+            for (let f = 0; f < TIPS.length; f++) {
+              const trail = fingerTrails[h * TIPS.length + f];
+              if (h < numHands) {
+                const lm = result.landmarks[h];
+                trail.push({
+                  x: (1 - lm[TIPS[f]].x) * cw,
+                  y: lm[TIPS[f]].y * ch,
+                });
+                while (trail.length > TRAIL_LEN) trail.shift();
+              } else {
+                if (trail.length > 0) trail.shift(); // fade out when hand gone
+              }
+            }
+          }
+        }
+
+        update(ts);
+        render();
+      }
+
+      // ── Boot ──────────────────────────────────────────────────────────────────────
+      document.getElementById("start-btn").onclick = startGame;
+      document.getElementById("restart-btn").onclick = () => {
+        document.getElementById("start-screen").style.display = "block";
+        document.getElementById("gameover-screen").style.display = "none";
+        startGame();
+      };
+
+      (async () => {
+        flashMsg("Starting camera…");
+        await startCamera();
+        flashMsg("Loading hand model…");
+        await initLandmarker();
+        document.getElementById("status-msg").style.display = "none";
+        requestAnimationFrame(loop);
+      })().catch((err) => {
+        document.getElementById("status-msg").style.display = "block";
+        document.getElementById("status-msg").textContent =
+          "Error: " + err.message;
+        console.error(err);
+      });
+    </script>
+  </body>
+</html>
